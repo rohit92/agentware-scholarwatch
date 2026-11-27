@@ -20,7 +20,7 @@ keywords = ["test"]
 
 [limits]
 max_results_per_topic = 10
-max_papers_filed_per_run = 6
+max_papers_filed_per_run = 15
 min_relevance = 3
 max_pdf_mb = 25
 max_llm_calls = 60

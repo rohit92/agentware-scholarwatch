@@ -186,6 +186,12 @@ class Agent:
             else:
                 self._record("skipped", topic=slug, arxiv_id=p.arxiv_id, reason=f"relevance {score} below threshold")
         ranked.sort(key=lambda x: -x[0])
+        n_topics = max(1, len(self.cfg.get("topic", [])))
+        share = max(1, -(-self.policy.budget.max_papers_filed // n_topics))
+        if len(ranked) > share:
+            for _, p, _f in ranked[share:]:
+                self._record("skipped", topic=slug, arxiv_id=p.arxiv_id, reason=f"over this topic's share ({share}) of the per-run paper cap")
+            ranked = ranked[:share]
 
         for score, p, flags in ranked:
             self.tracer.set_step(f"act:{p.arxiv_id}")
@@ -224,13 +230,15 @@ class Agent:
         )
         self.tracer.set_step(f"check:{p.arxiv_id}")
         v = checks.verify_note(note, pages)
-        self.tracer.log("verified", arxiv_id=p.arxiv_id, ok=v["ok"], checked=v["checked"], problems=v["problems"])
+        self.tracer.log("verified", arxiv_id=p.arxiv_id, ok=v["ok"], checked=v["checked"], problems=v["problems"], fixes=v["fixes"])
         status = "verified" if v["ok"] else "unverified"
         flags = abstract_flags + body_flags
         md = [f"# {p.title}", "", f"arXiv: {p.base_id} · {p.published} · {', '.join(p.authors[:4])}"
               + (" et al." if len(p.authors) > 4 else ""), f"Relevance: {score}/5 · Note status: **{status}**", "",
               "## Summary", note["summary"], "", "## Method", note["method"], "", "## Key numbers"]
         md += [f"- {k.get('value')} (p. {k.get('page')}): {k.get('context', '')}" for k in note["key_numbers"] if isinstance(k, dict)] or ["- none quoted"]
+        if v["fixes"]:
+            md += ["", "## Citations corrected by the verifier"] + [f"- {x}" for x in v["fixes"]]
         if v["problems"]:
             md += ["", "## Verifier problems (check before citing)"] + [f"- {x}" for x in v["problems"]]
         if flags:

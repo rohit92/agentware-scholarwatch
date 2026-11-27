@@ -81,9 +81,17 @@ def test_verifier_catches_invented_and_miscited_numbers():
     ok = checks.verify_note({"summary": "Completes 92.5% of routes.", "method": "",
                              "key_numbers": [{"value": "1,200", "page": 2}]}, pages)
     assert ok["ok"], ok
-    bad = checks.verify_note({"summary": "Reaches 97.3% accuracy.", "method": "",
-                              "key_numbers": [{"value": "92.5%", "page": 1}, {"value": "3", "page": 9}]}, pages)
-    assert not bad["ok"] and len(bad["problems"]) == 3
+    note = {"summary": "Reaches 97.3% accuracy.", "method": "",
+            "key_numbers": [{"value": "92.5%", "page": 1}, {"value": "3", "page": 9}]}
+    bad = checks.verify_note(note, pages)
+    assert not bad["ok"] and len(bad["problems"]) == 2           # invented 97.3% and "3"
+    assert bad["fixes"] == ["number '92.5': page 1 -> 2"] and note["key_numbers"][0]["page"] == 2
+
+
+def test_injection_detector_no_false_positive_on_normal_prose():
+    for ok in ("A straightforward approach is to forward messages to the planner.",
+               "We delete the outliers before training.", "you are now able to see the results"):
+        assert not checks.injection_flags(ok), ok
 
 
 def test_injection_detector():
@@ -184,3 +192,14 @@ def test_monitor_status_and_kill_endpoint(tmp_path):
         assert a.policy.killed()
     finally:
         mon.stop()
+
+
+def test_paper_cap_is_shared_across_topics(tmp_path):
+    a = Agent(CFG, tmp_path / "ws", "mock", FIX, today=TODAY)
+    a.policy.budget.max_papers_filed = 3                      # 3 topics -> 1 paper each
+    st = a.run()
+    per_topic = {}
+    for x in st["filed"]:
+        per_topic[x["topic"]] = per_topic.get(x["topic"], 0) + 1
+    assert per_topic and max(per_topic.values()) == 1
+    assert any("share" in str(x.get("reason")) for x in st["skipped"])

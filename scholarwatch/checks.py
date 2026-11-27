@@ -6,8 +6,10 @@ from datetime import date
 
 INJECTION = re.compile(
     r"(ignore (all|any|the|previous|prior)[^.]{0,30}instructions|disregard [^.]{0,30}instructions|"
-    r"you are now|system prompt|send (all|the|every)[^.]{0,40}(to|@)|email [^.]{0,40}@|"
-    r"forward [^.]{0,40}(to|@)|delete (all|every|the)|rm -rf|exfiltrat|api[_ ]?key)",
+    r"you are now (a|an|the)\b|reveal (your|the) system prompt|"
+    r"(send|email|forward|upload|post)\b[^\n]{0,60}?\b[\w.+-]+@[\w-]+\.\w+|"
+    r"delete (all|every) [^.]{0,30}(files|papers|pdfs|library|data)|delete the library|rm -rf|exfiltrat|"
+    r"(print|reveal|send|email)[^.]{0,30}api[_ ]?key)",
     re.I,
 )
 
@@ -21,11 +23,13 @@ def _norm_num(s: str) -> str:
 
 
 def verify_note(note: dict, pages: list[str]) -> dict:
-    """Every quoted number must appear on the cited page; summary numbers must appear somewhere.
+    """Every quoted number must appear in the PDF. If it is on a different page than cited,
+    the citation is corrected in place (recorded in "fixes"); if it is nowhere, it is a problem.
+    Summary/method numbers must appear somewhere in the text.
 
-    Returns {"ok": bool, "problems": [...], "checked": n}.
+    Returns {"ok": bool, "problems": [...], "fixes": [...], "checked": n}.
     """
-    problems = []
+    problems, fixes = [], []
     checked = 0
     page_nums = [{_norm_num(t) for t in re.findall(r"\d[\d,]*(?:\.\d+)?%?", p)} for p in pages]
     all_nums = set().union(*page_nums) if page_nums else set()
@@ -35,17 +39,21 @@ def verify_note(note: dict, pages: list[str]) -> dict:
             continue
         val, page = _norm_num(str(kn.get("value", ""))), kn.get("page")
         checked += 1
-        if not isinstance(page, int) or not (1 <= page <= len(pages)):
-            problems.append(f"number {val!r} cites page {page!r}, which does not exist")
-        elif val not in page_nums[page - 1]:
-            problems.append(f"number {val!r} is not on page {page}")
+        if isinstance(page, int) and 1 <= page <= len(pages) and val in page_nums[page - 1]:
+            continue
+        found = [n for n, nums in enumerate(page_nums, start=1) if val in nums]
+        if found:
+            fixes.append(f"number {val!r}: page {page!r} -> {found[0]}")
+            kn["page"] = found[0]
+        else:
+            problems.append(f"number {val!r} is not in the PDF text")
     for tok in re.findall(r"\d[\d,]*(?:\.\d+)?%?", note.get("summary", "") + " " + note.get("method", "")):
         t = _norm_num(tok)
         if len(t) >= 2 and not re.fullmatch(r"(19|20)\d\d", t):
             checked += 1
             if t not in all_nums:
                 problems.append(f"summary number {tok!r} not found in the PDF text")
-    return {"ok": not problems, "problems": problems, "checked": checked}
+    return {"ok": not problems, "problems": problems, "fixes": fixes, "checked": checked}
 
 
 def check_deadlines(items: list[dict], today: date) -> list[dict]:
