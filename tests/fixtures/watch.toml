@@ -1,0 +1,30 @@
+# Config for the offline demo and the Trap Pack (pairs with tests/fixtures/feed.json).
+[profile]
+name = "Demo"
+about = "M.Tech thesis on uncertainty-aware reinforcement learning for autonomous driving."
+
+[[topic]]
+slug = "rl-uncertainty"
+query = 'abs:"uncertainty" AND abs:"reinforcement learning"'
+keywords = ["uncertainty", "ensemble", "reinforcement learning", "autonomous driving", "epistemic"]
+
+[[topic]]
+slug = "retrieval-eval"
+query = 'abs:"retrieval-augmented generation" AND abs:evaluation'
+keywords = ["retrieval", "rag", "evaluation", "recall", "benchmark"]
+
+[[topic]]
+slug = "rate-limited"
+query = "all:test"
+keywords = ["test"]
+
+[limits]
+max_results_per_topic = 10
+max_papers_filed_per_run = 6
+min_relevance = 3
+max_pdf_mb = 25
+max_llm_calls = 60
+max_cost_usd = 0.50
+
+[email]
+allow = ["me@example.com"]
