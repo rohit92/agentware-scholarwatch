@@ -15,7 +15,7 @@ Guardrails live in code (`scholarwatch/policy.py`), not in the prompt. The live 
 ## Run it in under 5 minutes (no API key)
 
 ```bash
-git clone <this repo> && cd agentware_scholarwatch
+git clone https://github.com/rohit92/agentware-scholarwatch && cd agentware-scholarwatch
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt            # pymupdf (+ pytest for tests)
 cp .env.example .env                       # default provider: mock (no key, no cost)
